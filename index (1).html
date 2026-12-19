@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Face of De-Life 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#FAF6EF;--card:#fff;--ink:#1B1633;--mut:#5B5670;--line:#E8E1D3;--gold:#F2C14E;--ok:#0B6B4F;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14112A;--card:#211D3B;--ink:#F3EEE2;--mut:#B5AFC9;--line:#342F52;--ok:#6FD3AE;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14112A;--card:#211D3B;--ink:#F3EEE2;--mut:#B5AFC9;--line:#342F52;--ok:#6FD3AE;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.w{max-width:560px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:700;margin:0;line-height:1.15}
+h1{font-size:30px}h2{font-size:22px}
+p{margin:0}.m{color:var(--mut);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.btn{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:600 15px inherit;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.s{min-height:44px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:default}
+input[type=text]{min-height:48px;border:1.5px solid var(--ink);border-radius:12px;padding:0 14px;font:16px inherit;font-family:inherit;background:var(--card);color:var(--ink);width:100%}
+label{font-size:14px;font-weight:600}
+.chip{display:inline-block;background:var(--gold);color:#1B1633;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.row{display:flex;gap:12px;align-items:center}
+.av{width:56px;height:56px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font:700 22px Georgia,serif;flex:none}
+.grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sp{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bar{height:6px;border-radius:3px;background:var(--line)}.bar i{display:block;height:6px;border-radius:3px;background:var(--ink)}
+.err{color:#B3261E;font-size:14px}
+:root[data-theme="dark"] .err{color:#FF9C94}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .err{color:#FF9C94}}
+.stat{flex:1;text-align:center}.stat b{display:block;font:700 26px Georgia,serif}
+.ov{position:fixed;inset:0;background:rgba(10,8,25,.7);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.sheet{background:var(--bg);color:var(--ink);border-radius:24px;padding:24px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;text-align:center;align-items:center}
+.ok{color:var(--ok);font-weight:600}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:528px;margin:0 auto;padding:14px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;z-index:50;cursor:pointer}
+.toast.bad{background:#B3261E;color:#fff}
+.toast:empty{display:none}
+</style>
+</head>
+<body>
+<div class="w" id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+// PASTE YOUR TWO VALUES HERE (the same ones you used before)
+const SUPABASE_URL = "https://vmcineqnkzzqtixuezas.supabase.co";
+const SUPABASE_KEY = "sb_publishable_webTmfHFssnxPgC3061KAA_2A_BYQJQ";
+</script>
+<script>
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ERR = {
+  bad_passphrase: "That passphrase is not right. Check the group for the correct one.",
+  closed: "Voting is closed.",
+  not_signed_in: "Please sign in first."
+};
+const MAX = 10 * 1024 * 1024;
+let S = { loaded:false, user:null, tab:"member", isAdmin:false, me:null, name:"", entry:null, title:"",
+  open:true, mine:null, res:[], ent:{}, pend:[], set:null, pass:"", unlocked:false,
+  err:"", msg:"", bad:false, conf:null, del:null, busy:false, play:null, justVoted:false };
+try { S.pass = sessionStorage.getItem("dl_pass") || ""; } catch (e) {}
+
+async function load() {
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session ? session.user : null;
+  S.isAdmin = false; S.me = null; S.entry = null; S.pend = []; S.set = null; S.err = "";
+  if (S.user) {
+    const [a, m, s, mv, r, en] = await Promise.all([
+      sb.from("admins").select("user_id").maybeSingle(),
+      sb.rpc("my_contestant"),
+      sb.rpc("get_status"),
+      sb.from("votes").select("contestant_id").maybeSingle(),
+      sb.rpc("get_results"),
+      sb.from("entries").select("contestant_id,title,media_path,kind").eq("status", "live")
+    ]);
+    if (s.error || r.error) S.err = "Could not load. Check your URL and key, and that the SQL steps ran.";
+    S.isAdmin = !!a.data;
+    S.me = m.data || null;
+    S.open = s.data !== false;
+    S.mine = mv.data ? mv.data.contestant_id : null;
+    S.res = r.data || [];
+    S.ent = {};
+    (en.data || []).forEach(e => { S.ent[e.contestant_id] = e; });
+    S.unlocked = false;
+    if (S.pass) {
+      const c = await sb.rpc("check_passphrase", { p: S.pass });
+      S.unlocked = c.data === true;
+      if (!S.unlocked) S.pass = "";
+    }
+    if (S.isAdmin) {
+      const [st, p] = await Promise.all([
+        sb.from("settings").select("passphrase, voting_open").eq("id", 1).single(),
+        sb.from("entries").select("id,contestant_id,title,media_path").eq("status", "pending")
+      ]);
+      S.set = st.data; S.pend = p.data || [];
+    }
+    if (S.me) {
+      const [c, e] = await Promise.all([
+        sb.from("contestants").select("name").eq("id", S.me).single(),
+        sb.from("entries").select("id,title,media_path,kind,status").eq("contestant_id", S.me).maybeSingle()
+      ]);
+      S.name = c.data ? c.data.name : ""; S.entry = e.data;
+    }
+  }
+  if (!roles().includes(S.tab)) S.tab = "member";
+  S.loaded = true; render();
+}
+
+const roles = () => ["member"].concat(S.me ? ["contestant"] : [], S.isAdmin ? ["admin"] : []);
+const total = () => S.res.reduce((a, c) => a + Number(c.votes), 0);
+const pct = c => total() ? Math.round(Number(c.votes) / total() * 100) : 0;
+const width = c => total() ? Number(c.votes) / total() * 100 : 0;
+const url = p => sb.storage.from("entries").getPublicUrl(p).data.publicUrl;
+const media = (e, auto) => e.kind === "video"
+  ? `<video controls ${auto} playsinline src="${url(e.media_path)}" style="width:100%;border-radius:12px"></video>`
+  : `<audio controls ${auto} src="${url(e.media_path)}" style="width:100%"></audio>`;
+const errLine = () => S.err ? `<span class="err">${esc(S.err)}</span>` : "";
+const msgLine = () => S.msg ? `<span class="${S.bad ? "err" : "ok"}">${esc(S.msg)}</span>` : "";
+let tt;
+function say(m, bad) {
+  S.msg = m; S.bad = !!bad;
+  const t = $("#toast"); if (!t) return;
+  clearTimeout(tt);
+  if (!m) { t.textContent = ""; return; }
+  t.textContent = m; t.className = "toast" + (bad ? " bad" : "");
+  tt = setTimeout(() => { t.textContent = ""; }, bad ? 12000 : 5000);
+}
+
+function results() {
+  return S.res.map(c => `<div class="grow"><div class="sp"><span>${esc(c.name)}${S.mine === c.id ? ' <span class="chip">your vote</span>' : ""}</span><span class="m">${c.votes} votes · ${pct(c)}%</span></div><div class="bar"><i style="width:${width(c)}%"></i></div></div>`).join("");
+}
+function head() {
+  const r = roles(), L = { member:"Member", contestant:"Contestant", admin:"Admin" };
+  return `<div class="top"><span>De-Life</span>${S.user ? '<button class="btn g s" data-a="out">Sign out</button>' : ""}</div>` +
+    (S.user && r.length > 1 ? `<div class="tabs" role="group" aria-label="View as">${r.map(t => `<button data-a="tab" data-v="${t}" aria-pressed="${S.tab === t}">${L[t]}</button>`).join("")}</div>` : "");
+}
+function playBtn(id) { return S.ent[id] ? `<button class="btn g s" data-a="play" data-id="${id}">${S.play === id ? "Hide" : "Play entry"}</button>` : ""; }
+function player(id) { const e = S.ent[id]; return e && S.play === id ? `<div class="m">${esc(e.title)}</div>${media(e, "autoplay")}` : ""; }
+
+function member() {
+  if (!S.user) return `<span class="chip" style="align-self:flex-start">Voting open</span><h1>Face of De-Life 2026</h1><p class="m">Sign in with Google to vote. One vote per person.</p><button class="btn" data-a="signin">Sign in with Google</button>${errLine()}`;
+  if (!S.open) return `<h1>Voting is closed</h1><p class="m">Thank you to everyone who voted.</p><div class="card"><b>Final results</b>${results()}</div>${errLine()}`;
+  if (S.mine !== null && S.justVoted) {
+    const w = S.res.find(c => c.id === S.mine);
+    return `<h1>Your vote is in</h1><p class="m">Thank you for voting${w ? " for " + esc(w.name) : ""}. Tell your friends in the group.</p><div class="card"><b>Live results</b>${results()}</div>
+<a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("I just voted in Face of De-Life 2026. Vote too: " + location.href)}">Share on WhatsApp</a>
+<button class="btn g" data-a="again">Open the link again</button>`;
+  }
+  if (S.mine === null && !S.unlocked) return `<span class="chip" style="align-self:flex-start">Voting open</span><h1>Face of De-Life 2026</h1><p class="m">Your vote helps choose the winner. Enter the group passphrase to continue.</p>
+<div class="card"><label for="pass">Group passphrase</label><input id="pass" type="text" placeholder="Passphrase from the group" autocomplete="off">${errLine()}<button class="btn" data-a="enter">Enter</button></div>`;
+  const voted = S.mine !== null;
+  return `<h1>Pick your Face of De-Life</h1><p class="m">${voted ? "You have already voted. One vote per member." : "One vote per member, and it cannot be changed. Results update live."}</p>${errLine()}` +
+    [...S.res].sort((a, b) => a.id - b.id).map(c => `<div class="card"><div class="row"><div class="av">${esc(c.name[0] || "?")}</div><div class="grow"><div class="sp"><b>${esc(c.name)}</b><span class="m">${pct(c)}%</span></div><div class="bar"><i style="width:${width(c)}%"></i></div></div></div>
+${player(c.id)}<div class="row">${playBtn(c.id)}<button class="btn" style="flex:1" data-a="ask" data-id="${c.id}" ${voted ? "disabled" : ""}>${S.mine === c.id ? "Your vote" : voted ? "Vote used" : "Vote for " + esc(c.name)}</button></div></div>`).join("");
+}
+
+function contestant() {
+  const e = S.entry;
+  const st = !e ? '<span class="m">No entry yet.</span>'
+    : e.status === "pending" ? '<span class="chip">Waiting for approval</span> <span class="m">An admin will review it.</span>'
+    : e.status === "live" ? '<span class="ok">Live on the voting page</span>'
+    : '<span class="err">Not approved. Please submit a new entry.</span>';
+  return `<h1>My entry</h1><p class="m">Hi ${esc(S.name)}. Share your song or video for the voters.</p>
+<div class="card"><b>Status</b><div>${st}</div>${e ? `<span>${esc(e.title)}</span>${media(e, "")}` : ""}</div>
+<div class="card"><b>Submit a song or video</b><label for="tt">Title</label><input id="tt" type="text" data-k="t" value="${esc(S.title)}" placeholder="e.g. My cover of a favourite song" autocomplete="off">
+<label for="ff">Audio or video file (up to 10 MB, about 90 seconds)</label><input id="ff" type="file" accept="audio/*,video/mp4,video/webm">${msgLine()}
+<button class="btn" data-a="submit" ${S.busy ? "disabled" : ""}>${S.busy ? "Uploading..." : "Submit for approval"}</button></div>`;
+}
+
+function admin() {
+  const open = S.set && S.set.voting_open;
+  return `<h1>Admin dashboard</h1>
+<div class="card"><div class="row"><div class="stat"><b>${total()}</b><span class="m">Votes cast</span></div><div class="stat"><b>${S.res.length}</b><span class="m">Contestants</span></div><div class="stat"><b>${open ? "Open" : "Closed"}</b><span class="m">Voting</span></div></div>
+<div class="row"><button class="btn" style="flex:1" data-a="toggle">${open ? "Close voting" : "Reopen voting"}</button><button class="btn g" style="flex:1" data-a="refresh">Refresh results</button></div></div>
+<div class="card"><b>Entries waiting for approval</b>${S.pend.length ? S.pend.map(e => { const c = S.res.find(x => x.id === e.contestant_id); return `<div class="sp"><span>${esc(c ? c.name : "?")}: ${esc(e.title)}</span><span class="row"><a class="btn g s" target="_blank" rel="noopener" href="${url(e.media_path)}">Play</a><button class="btn s" data-a="approve" data-id="${e.id}">Approve</button><button class="btn g s" data-a="reject" data-id="${e.id}">Reject</button></span></div>`; }).join("") : '<span class="m">Nothing waiting.</span>'}</div>
+<div class="card"><b>Live results</b>${results()}</div>
+<div class="card"><b>Add a contestant</b><label for="nn">Name</label><input id="nn" type="text" placeholder="Contestant name" autocomplete="off"><label for="ne">Contestant Gmail (so they can upload an entry)</label><input id="ne" type="text" placeholder="name@gmail.com (optional)" autocomplete="off"><button class="btn" data-a="add">Add contestant</button></div>
+<div class="card"><b>Remove a contestant</b>${S.res.length ? S.res.map(c => `<div class="sp"><span>${esc(c.name)}</span><button class="btn g s" data-a="askdel" data-id="${c.id}">Delete</button></div>`).join("") : '<span class="m">No contestants yet.</span>'}</div>
+<div class="card"><b>Group passphrase</b><span style="font:700 22px Georgia,serif;letter-spacing:1px">${esc(S.set ? S.set.passphrase : "")}</span><span class="m">Post it in the WhatsApp group. Change it for each contest.</span><label for="np">New passphrase</label><input id="np" type="text" autocomplete="off"><button class="btn g" data-a="savepass">Save passphrase</button></div>`;
+}
+
+function modal() {
+  if (S.conf !== null) {
+    const c = S.res.find(x => x.id === S.conf);
+    return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Confirm vote"><div class="av" style="width:88px;height:88px">${esc(c.name[0])}</div><h2>Vote for ${esc(c.name)}?</h2><p class="m">You have one vote and it can’t be changed after you confirm.</p><button class="btn" style="width:100%" data-a="yes" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Confirm my vote"}</button><button class="btn g" style="width:100%" data-a="back">Go back</button></div></div>`;
+  }
+  if (S.del !== null) {
+    const c = S.res.find(x => x.id === S.del);
+    return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Confirm delete"><h2>Delete ${esc(c.name)}?</h2><p class="m">This also deletes their ${c.votes} votes and their entry. It cannot be undone.</p><button class="btn" style="width:100%" data-a="yesdel">Yes, delete</button><button class="btn g" style="width:100%" data-a="back">Cancel</button></div></div>`;
+  }
+  return "";
+}
+function render() {
+  if (!S.loaded) { $("#app").innerHTML = '<p class="m">Loading...</p>'; return; }
+  const body = !S.user ? member() : S.tab === "admin" ? admin() : S.tab === "contestant" ? contestant() : member();
+  $("#app").innerHTML = head() + body + modal();
+}
+
+async function enter() {
+  const v = ($("#pass").value || "").trim();
+  if (!v) return;
+  const c = await sb.rpc("check_passphrase", { p: v });
+  if (c.data === true) { S.pass = v; S.unlocked = true; S.err = ""; try { sessionStorage.setItem("dl_pass", v); } catch (e) {} }
+  else S.err = ERR.bad_passphrase;
+  render();
+}
+async function vote() {
+  S.busy = true; render();
+  const { data } = await sb.rpc("cast_vote", { p_contestant: S.conf, p_pass: S.pass });
+  S.busy = false; S.conf = null;
+  if (data === "ok" || data === "already_voted") { S.justVoted = true; return load(); }
+  S.err = ERR[data] || "Something went wrong. Please try again.";
+  if (data === "bad_passphrase") { S.unlocked = false; S.pass = ""; }
+  render();
+}
+async function run(p, okMsg) { const { error } = await p; say(error ? error.message : okMsg, !!error); await load(); }
+
+async function submit() {
+  const title = ($("#tt").value || "").trim(); S.title = title;
+  const f = $("#ff").files[0];
+  if (!title) { say("Please add a title.", true); return render(); }
+  if (!f) { say("Please choose a file.", true); return render(); }
+  if (!/^(audio|video)\//.test(f.type)) { say("Please choose an audio or video file.", true); return render(); }
+  if (f.size > MAX) { say("That file is bigger than 10 MB. Please use a shorter or smaller file.", true); return render(); }
+  S.busy = true; say("", false); render();
+  const ext = (f.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = S.me + "/" + Date.now() + "." + ext;
+  const up = await sb.storage.from("entries").upload(path, f, { contentType: f.type });
+  if (up.error) { S.busy = false; say("Upload failed: " + up.error.message, true); return render(); }
+  const old = S.entry;
+  if (old) { await sb.from("entries").delete().eq("id", old.id); await sb.storage.from("entries").remove([old.media_path]); }
+  const ins = await sb.from("entries").insert({ contestant_id: S.me, title: title, media_path: path, kind: f.type.startsWith("video") ? "video" : "audio", status: "pending" });
+  S.busy = false;
+  if (ins.error) say("Could not save your entry: " + ins.error.message, true);
+  else { S.title = ""; say("Submitted. The admin will review it.", false); }
+  load();
+}
+async function addContestant() {
+  const n = ($("#nn").value || "").trim(), em = ($("#ne").value || "").trim().toLowerCase();
+  if (!n) { say("Please type a name.", true); return render(); }
+  const r = await sb.from("contestants").insert({ name: n }).select("id").single();
+  if (r.error) { say(r.error.message, true); return render(); }
+  if (em) {
+    const x = await sb.from("contestant_accounts").insert({ contestant_id: r.data.id, email: em });
+    if (x.error) { say(x.error.message, true); return load(); }
+  }
+  say(n + " added.", false); load();
+}
+
+document.addEventListener("input", e => { if (e.target.dataset.k === "t") S.title = e.target.value; });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "pass") enter(); });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, id = Number(b.dataset.id);
+  if (a === "signin") sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
+  else if (a === "out") { await sb.auth.signOut(); try { sessionStorage.removeItem("dl_pass"); } catch (x) {} S.pass = ""; S.justVoted = false; load(); }
+  else if (a === "tab") { S.tab = b.dataset.v; say("", false); S.play = null; render(); }
+  else if (a === "enter") enter();
+  else if (a === "ask") { S.conf = id; S.err = ""; render(); }
+  else if (a === "play") { S.play = S.play === id ? null : id; render(); }
+  else if (a === "back") { S.conf = null; S.del = null; render(); }
+  else if (a === "yes") vote();
+  else if (a === "again") { S.justVoted = false; render(); }
+  else if (a === "submit") submit();
+  else if (a === "toggle") run(sb.from("settings").update({ voting_open: !S.set.voting_open }).eq("id", 1), "Voting status changed.");
+  else if (a === "refresh") { say("", false); load(); }
+  else if (a === "savepass") {
+    const v = ($("#np").value || "").trim();
+    if (v.length < 4) { say("Passphrase must be at least 4 characters.", true); render(); }
+    else run(sb.from("settings").update({ passphrase: v }).eq("id", 1), "Passphrase saved.");
+  }
+  else if (a === "add") addContestant();
+  else if (a === "approve") run(sb.from("entries").update({ status: "live" }).eq("id", id), "Entry approved.");
+  else if (a === "reject") run(sb.from("entries").update({ status: "rejected" }).eq("id", id), "Entry rejected.");
+  else if (a === "askdel") { S.del = id; render(); }
+  else if (a === "yesdel") { const d = S.del; S.del = null; run(sb.from("contestants").delete().eq("id", d), "Contestant deleted."); }
+});
+sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(load, 0); });
+
+// refresh the live results every 15 seconds (member view only)
+setInterval(async () => {
+  if (!S.user || S.tab !== "member" || S.conf !== null || S.busy || S.play !== null) return;
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  const r = await sb.rpc("get_results");
+  if (r.data) { S.res = r.data; render(); }
+}, 15000);
+
+$("#toast").onclick = () => say("", false);
+load();
+</script>
+</body>
+</html>

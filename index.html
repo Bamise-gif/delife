@@ -64,7 +64,7 @@ const ERR = {
   closed: "Voting is closed.",
   not_signed_in: "Please sign in first."
 };
-const MAX = 10 * 1024 * 1024;
+const MAX = 5 * 1024 * 1024;
 let S = { atab:"overview", admins:[], rm:null, info:{}, group:"", edit:null, loaded:false, user:null, tab:"member", isAdmin:false, me:null, name:"", entry:null, title:"",
   open:true, mine:null, res:[], ent:{}, pend:[], set:null, pass:"", unlocked:false,
   err:"", msg:"", bad:false, conf:null, del:null, busy:false, play:null, justVoted:false };
@@ -214,7 +214,7 @@ function winnerView() {
 }
 function profileForm() {
   const id = S.me, u = photoUrl(id);
-  return `<div class="card"><b>My profile</b>${u ? `<div>${avatar({ id: id, name: S.name }, 96)}</div>` : ""}<label for="mb">Short bio (up to 140 characters)</label><textarea id="mb" maxlength="140" placeholder="A line or two about you">${esc(bioOf(id))}</textarea><label for="mp">Photo (JPG, PNG or WebP, up to 2 MB)</label><input id="mp" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="saveme" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Save profile"}</button></div>`;
+  return `<div class="card"><b>My profile</b>${u ? `<div>${avatar({ id: id, name: S.name }, 96)}</div>` : ""}<label for="mb">Short bio (up to 140 characters)</label><textarea id="mb" maxlength="140" placeholder="A line or two about you">${esc(bioOf(id))}</textarea><label for="mp">Photo (JPG, PNG or WebP, shrunk automatically)</label><input id="mp" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="saveme" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Save profile"}</button></div>`;
 }
 function results() {
   return S.res.map(c => `<div class="grow"><div class="sp"><span>${esc(c.name)}${S.mine === c.id ? ' <span class="chip">your vote</span>' : ""}</span><span class="m">${c.votes} votes · ${pct(c)}%</span></div><div class="bar"><i style="width:${width(c)}%"></i></div></div>`).join("");
@@ -253,7 +253,7 @@ function contestant() {
   return `<h1>My entry</h1><p class="m">Hi ${esc(S.name)}. Share your song or video for the voters.</p>
 <div class="card"><b>Status</b><div>${st}</div>${e ? `<span>${esc(e.title)}</span>${media(e, "")}` : ""}</div>
 <div class="card"><b>Submit a song or video</b><label for="tt">Title</label><input id="tt" type="text" data-k="t" value="${esc(S.title)}" placeholder="e.g. My cover of a favourite song" autocomplete="off">
-<label for="ff">Audio or video file (up to 10 MB, about 90 seconds)</label><input id="ff" type="file" accept="audio/*,video/mp4,video/webm">${msgLine()}
+<label for="ff">Audio or video file (up to 5 MB, audio is best)</label><input id="ff" type="file" accept="audio/*,video/mp4,video/webm">${msgLine()}
 <button class="btn" data-a="submit" ${S.busy ? "disabled" : ""}>${S.busy ? "Uploading..." : "Submit for approval"}</button></div>` + profileForm();
 }
 
@@ -265,7 +265,7 @@ function admin() {
 <div class="row"><button class="btn" style="flex:1" data-a="toggle">${open ? "Close voting" : "Reopen voting"}</button><button class="btn g" style="flex:1" data-a="refresh">Refresh results</button></div></div>
 <div class="card"><b>Entries waiting for approval</b>${S.pend.length ? S.pend.map(e => { const c = S.res.find(x => x.id === e.contestant_id); return `<div class="sp"><span>${esc(c ? c.name : "?")}: ${esc(e.title)}</span><span class="row"><a class="btn g s" target="_blank" rel="noopener" href="${url(e.media_path)}">Play</a><button class="btn s" data-a="approve" data-id="${e.id}">Approve</button><button class="btn g s" data-a="reject" data-id="${e.id}">Reject</button></span></div>`; }).join("") : '<span class="m">Nothing waiting.</span>'}</div>
 <div class="card"><b>Live results</b>${results()}</div>`;
-  const contestants = `<div class="card"><b>Add a contestant</b><label for="nn">Name</label><input id="nn" type="text" placeholder="Contestant name" autocomplete="off"><label for="ne">Contestant Gmail (so they can upload an entry)</label><input id="ne" type="text" placeholder="name@gmail.com (optional)" autocomplete="off"><label for="nb">Short bio (optional, up to 140 characters)</label><textarea id="nb" maxlength="140"></textarea><label for="npf">Photo (optional, JPG, PNG or WebP, up to 2 MB)</label><input id="npf" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="add">Add contestant</button></div>
+  const contestants = `<div class="card"><b>Add a contestant</b><label for="nn">Name</label><input id="nn" type="text" placeholder="Contestant name" autocomplete="off"><label for="ne">Contestant Gmail (so they can upload an entry)</label><input id="ne" type="text" placeholder="name@gmail.com (optional)" autocomplete="off"><label for="nb">Short bio (optional, up to 140 characters)</label><textarea id="nb" maxlength="140"></textarea><label for="npf">Photo (optional, JPG, PNG or WebP, shrunk automatically)</label><input id="npf" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="add">Add contestant</button></div>
 <div class="card"><b>Edit or remove a contestant</b>${S.res.length ? S.res.map(c => `<div class="sp"><span>${esc(c.name)}</span><span class="row"><button class="btn g s" data-a="edit" data-id="${c.id}">Edit</button><button class="btn g s" data-a="askdel" data-id="${c.id}">Delete</button></span></div>`).join("") : '<span class="m">No contestants yet.</span>'}</div>`;
   const settings = `<div class="card"><b>Group passphrase</b><span style="font:700 22px Georgia,serif;letter-spacing:1px">${esc(S.set ? S.set.passphrase : "")}</span><span class="m">Post it in the WhatsApp group. Change it for each contest.</span><label for="np">New passphrase</label><input id="np" type="text" autocomplete="off"><button class="btn g" data-a="savepass">Save passphrase</button></div>
 <div class="card"><b>WhatsApp group link</b><span class="m">Members see this only after they vote.</span><label for="gl">Group invite link</label><input id="gl" type="text" value="${esc(S.group)}" placeholder="https://chat.whatsapp.com/..." autocomplete="off"><button class="btn g" data-a="savegroup">Save group link</button></div>
@@ -283,7 +283,7 @@ function modal() {
   }
   if (S.edit !== null) {
     const c = S.res.find(x => x.id === S.edit);
-    return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Edit profile" style="align-items:stretch;text-align:left;max-height:90vh;overflow:auto"><h2>Edit ${esc(c.name)}</h2><div style="align-self:center">${avatar(c, 88)}</div><label for="eb">Short bio (up to 140 characters)</label><textarea id="eb" maxlength="140">${esc(bioOf(c.id))}</textarea><label for="ep">New photo (JPG, PNG or WebP, up to 2 MB)</label><input id="ep" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="saveedit" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Save"}</button><button class="btn g" data-a="back">Cancel</button></div></div>`;
+    return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Edit profile" style="align-items:stretch;text-align:left;max-height:90vh;overflow:auto"><h2>Edit ${esc(c.name)}</h2><div style="align-self:center">${avatar(c, 88)}</div><label for="eb">Short bio (up to 140 characters)</label><textarea id="eb" maxlength="140">${esc(bioOf(c.id))}</textarea><label for="ep">New photo (JPG, PNG or WebP, shrunk automatically)</label><input id="ep" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="saveedit" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Save"}</button><button class="btn g" data-a="back">Cancel</button></div></div>`;
   }
   if (S.del !== null) {
     const c = S.res.find(x => x.id === S.del);
@@ -322,11 +322,11 @@ async function submit() {
   if (!title) { say("Please add a title.", true); return render(); }
   if (!f) { say("Please choose a file.", true); return render(); }
   if (!/^(audio|video)\//.test(f.type)) { say("Please choose an audio or video file.", true); return render(); }
-  if (f.size > MAX) { say("That file is bigger than 10 MB. Please use a shorter or smaller file.", true); return render(); }
+  if (f.size > MAX) { say("That file is bigger than 5 MB. Please use a shorter or smaller file.", true); return render(); }
   S.busy = true; say("", false); render();
   const ext = (f.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = S.me + "/" + Date.now() + "." + ext;
-  const up = await sb.storage.from("entries").upload(path, f, { contentType: f.type });
+  const up = await sb.storage.from("entries").upload(path, f, { contentType: f.type, cacheControl: "31536000" });
   if (up.error) { S.busy = false; say("Upload failed: " + up.error.message, true); return render(); }
   const old = S.entry;
   if (old) { await sb.from("entries").delete().eq("id", old.id); await sb.storage.from("entries").remove([old.media_path]); }
@@ -336,16 +336,30 @@ async function submit() {
   else { S.title = ""; say("Submitted. The admin will review it.", false); }
   load();
 }
+async function shrinkPhoto(file) {
+  const u = URL.createObjectURL(file);
+  const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
+  URL.revokeObjectURL(u);
+  if (!img) return null;
+  const k = Math.min(1, 640 / Math.max(img.width, img.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+  const x = cv.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+  x.drawImage(img, 0, 0, cv.width, cv.height);
+  return await new Promise(res => cv.toBlob(res, "image/jpeg", 0.8));
+}
 async function saveProfile(id, bio, file, okMsg) {
   if (file && !/^image\/(jpeg|png|webp)$/.test(file.type)) { say("Please choose a JPG, PNG or WebP photo.", true); return render(); }
-  if (file && file.size > 2 * 1024 * 1024) { say("That photo is bigger than 2 MB. Please use a smaller one.", true); return render(); }
+  if (file && file.size > 10 * 1024 * 1024) { say("That photo is bigger than 10 MB. Please choose a smaller one.", true); return render(); }
   S.busy = true; render();
   const upd = { bio: (bio || "").trim().slice(0, 140) || null };
   const oldPath = S.info[id] && S.info[id].photo_url;
   if (file) {
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-    const path = id + "/" + Date.now() + "." + ext;
-    const up = await sb.storage.from("photos").upload(path, file, { contentType: file.type });
+    const small = await shrinkPhoto(file);
+    if (!small) { S.busy = false; say("Could not read that photo. Please try another one.", true); return render(); }
+    const path = id + "/" + Date.now() + ".jpg";
+    const up = await sb.storage.from("photos").upload(path, small, { contentType: "image/jpeg", cacheControl: "31536000" });
     if (up.error) { S.busy = false; say("Photo upload failed: " + up.error.message, true); return render(); }
     upd.photo_url = path;
   }
@@ -427,13 +441,13 @@ document.addEventListener("click", async e => {
 });
 sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(load, 0); });
 
-// refresh the live results every 15 seconds (member view only)
+// refresh the live results every 30 seconds (member view only, and only while the page is visible)
 setInterval(async () => {
-  if (!S.user || S.tab !== "member" || S.conf !== null || S.busy || S.play !== null) return;
+  if (document.hidden || !S.user || S.tab !== "member" || S.conf !== null || S.busy || S.play !== null) return;
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
   const r = await sb.rpc("get_results");
   if (r.data) { S.res = r.data; render(); }
-}, 15000);
+}, 30000);
 
 $("#toast").onclick = () => say("", false);
 load();

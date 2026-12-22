@@ -65,7 +65,7 @@ const ERR = {
   not_signed_in: "Please sign in first."
 };
 const MAX = 10 * 1024 * 1024;
-let S = { info:{}, group:"", edit:null, loaded:false, user:null, tab:"member", isAdmin:false, me:null, name:"", entry:null, title:"",
+let S = { atab:"overview", admins:[], rm:null, info:{}, group:"", edit:null, loaded:false, user:null, tab:"member", isAdmin:false, me:null, name:"", entry:null, title:"",
   open:true, mine:null, res:[], ent:{}, pend:[], set:null, pass:"", unlocked:false,
   err:"", msg:"", bad:false, conf:null, del:null, busy:false, play:null, justVoted:false };
 try { S.pass = sessionStorage.getItem("dl_pass") || ""; } catch (e) {}
@@ -76,7 +76,7 @@ async function load() {
   S.isAdmin = false; S.me = null; S.entry = null; S.pend = []; S.set = null; S.err = "";
   if (S.user) {
     const [a, m, s, mv, r, en, ci, gl] = await Promise.all([
-      sb.from("admins").select("user_id").maybeSingle(),
+      sb.rpc("is_admin"),
       sb.rpc("my_contestant"),
       sb.rpc("get_status"),
       sb.from("votes").select("contestant_id").maybeSingle(),
@@ -86,7 +86,7 @@ async function load() {
       sb.rpc("get_group_link")
     ]);
     if (s.error || r.error) S.err = "Could not load. Check your URL and key, and that the SQL steps ran.";
-    S.isAdmin = !!a.data;
+    S.isAdmin = a.data === true;
     S.me = m.data || null;
     S.open = s.data !== false;
     S.mine = mv.data ? mv.data.contestant_id : null;
@@ -103,11 +103,13 @@ async function load() {
       if (!S.unlocked) S.pass = "";
     }
     if (S.isAdmin) {
-      const [st, p] = await Promise.all([
+      const [st, p, la] = await Promise.all([
         sb.from("settings").select("passphrase, voting_open").eq("id", 1).single(),
-        sb.from("entries").select("id,contestant_id,title,media_path").eq("status", "pending")
+        sb.from("entries").select("id,contestant_id,title,media_path").eq("status", "pending"),
+        sb.rpc("list_admins")
       ]);
       S.set = st.data; S.pend = p.data || [];
+      S.admins = (la.data || []).map(x => x.email);
     }
     if (S.me) {
       const [c, e] = await Promise.all([
@@ -151,15 +153,64 @@ function groupCard() {
   if (S.mine === null || !S.group) return "";
   return `<div class="card"><b>Join the De-Life WhatsApp group</b><span class="m">Stay in the loop for results and the next event.</span><a class="btn" target="_blank" rel="noopener" href="${esc(S.group)}">Join the WhatsApp group</a><a class="btn g" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Join the De-Life WhatsApp group: " + S.group)}">Share the group link</a></div>`;
 }
+function winnerText() {
+  const sorted = [...S.res].sort((a, b) => Number(b.votes) - Number(a.votes));
+  const top = sorted.length ? Number(sorted[0].votes) : 0;
+  const w = sorted.filter(c => Number(c.votes) === top);
+  const tail = " Thank you to everyone who voted.\n\nVote results and more: " + location.href;
+  if (w.length > 1) return "It’s a tie for Face of De-Life 2026: " + w.map(c => c.name).join(" and ") + " finished level on " + top + " votes." + tail;
+  return "Congratulations to " + w[0].name + ", the Face of De-Life 2026, with " + top + " votes!" + tail;
+}
+const waLink = t => "https://wa.me/?text=" + encodeURIComponent(t);
+async function shareWinner() {
+  const c = [...S.res].sort((a, b) => Number(b.votes) - Number(a.votes))[0];
+  if (!c) return;
+  say("Making the image...", false);
+  const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1080;
+  const x = cv.getContext("2d"), cx = 540, cy = 400, r = 200;
+  x.fillStyle = "#1B1633"; x.fillRect(0, 0, 1080, 1080);
+  const u = photoUrl(c.id);
+  const img = u ? await new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = u; }) : null;
+  x.beginPath(); x.arc(cx, cy, r + 10, 0, Math.PI * 2); x.fillStyle = "#F2C14E"; x.fill();
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip();
+  if (img) {
+    const k = Math.max(2 * r / img.width, 2 * r / img.height);
+    x.drawImage(img, cx - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k);
+  } else {
+    x.fillStyle = "#342F52"; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    x.fillStyle = "#F3EEE2"; x.font = "700 200px Georgia,serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText(c.name[0] || "?", cx, cy);
+  }
+  x.restore();
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.fillStyle = "#F2C14E"; x.font = "600 40px system-ui,sans-serif"; x.fillText("FACE OF DE-LIFE 2026", cx, 720);
+  let size = 96; x.font = "700 " + size + "px Georgia,serif";
+  while (x.measureText(c.name).width > 900 && size > 40) { size -= 4; x.font = "700 " + size + "px Georgia,serif"; }
+  x.fillStyle = "#F3EEE2"; x.fillText(c.name, cx, 840);
+  x.fillStyle = "#B5AFC9"; x.font = "400 40px system-ui,sans-serif";
+  x.fillText("Winner with " + c.votes + " votes", cx, 910);
+  x.fillText("Thank you to everyone who voted", cx, 980);
+  const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+  const file = new File([blob], "face-of-de-life-winner.png", { type: "image/png" });
+  say("", false);
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: winnerText() }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  try { window.open(waLink(winnerText()), "_blank", "noopener"); } catch (e) {}
+  say("Picture saved. In WhatsApp, attach it from your downloads or gallery.", false);
+}
 function winnerView() {
   const sorted = [...S.res].sort((a, b) => Number(b.votes) - Number(a.votes));
   const top = sorted.length ? Number(sorted[0].votes) : 0;
   const w = sorted.filter(c => Number(c.votes) === top);
   const head = `<span class="chip" style="align-self:flex-start">Voting closed</span>`;
   if (!sorted.length || top === 0) return `${head}<h1>Voting is closed</h1><p class="m">Thank you to everyone who voted.</p>`;
-  if (w.length > 1) return `${head}<h1>It’s a tie</h1><p class="m">${w.map(c => esc(c.name)).join(" and ")} finished level on ${top} votes.</p><div class="card"><b>Final results</b>${results()}</div>`;
+  if (w.length > 1) return `${head}<h1>It’s a tie</h1><p class="m">${w.map(c => esc(c.name)).join(" and ")} finished level on ${top} votes.</p>${S.isAdmin ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(winnerText())}">Share the result on WhatsApp</a>` : ""}<div class="card"><b>Final results</b>${results()}</div>`;
   const c = w[0];
-  return `${head}<h1>Face of De-Life 2026</h1><div class="card" style="align-items:center;text-align:center">${avatar(c, 120)}<span class="chip">Winner</span><h2>${esc(c.name)}</h2><span class="m">${c.votes} votes · ${pct(c)}%</span>${bioOf(c.id) ? `<span class="m">${esc(bioOf(c.id))}</span>` : ""}</div><div class="card"><b>Final results</b>${results()}</div>`;
+  return `${head}<h1>Face of De-Life 2026</h1><div class="card" style="align-items:center;text-align:center">${avatar(c, 120)}<span class="chip">Winner</span><h2>${esc(c.name)}</h2><span class="m">${c.votes} votes · ${pct(c)}%</span>${bioOf(c.id) ? `<span class="m">${esc(bioOf(c.id))}</span>` : ""}</div>${S.isAdmin ? `<button class="btn" data-a="sharewin">Share the winner on WhatsApp</button><a class="btn g" target="_blank" rel="noopener" href="${waLink(winnerText())}">Send text only (no picture)</a>` : ""}<div class="card"><b>Final results</b>${results()}</div>`;
 }
 function profileForm() {
   const id = S.me, u = photoUrl(id);
@@ -208,21 +259,27 @@ function contestant() {
 
 function admin() {
   const open = S.set && S.set.voting_open;
-  return `<h1>Admin dashboard</h1>
-<div class="card"><div class="row"><div class="stat"><b>${total()}</b><span class="m">Votes cast</span></div><div class="stat"><b>${S.res.length}</b><span class="m">Contestants</span></div><div class="stat"><b>${open ? "Open" : "Closed"}</b><span class="m">Voting</span></div></div>
+  const tabs = [["overview", "Overview" + (S.pend.length ? " (" + S.pend.length + ")" : "")], ["contestants", "Contestants"], ["settings", "Settings"]];
+  const bar = `<div class="tabs" role="group" aria-label="Admin sections">${tabs.map(t => `<button data-a="atab" data-v="${t[0]}" aria-pressed="${S.atab === t[0]}">${t[1]}</button>`).join("")}</div>`;
+  const overview = `<div class="card"><div class="row"><div class="stat"><b>${total()}</b><span class="m">Votes cast</span></div><div class="stat"><b>${S.res.length}</b><span class="m">Contestants</span></div><div class="stat"><b>${open ? "Open" : "Closed"}</b><span class="m">Voting</span></div></div>
 <div class="row"><button class="btn" style="flex:1" data-a="toggle">${open ? "Close voting" : "Reopen voting"}</button><button class="btn g" style="flex:1" data-a="refresh">Refresh results</button></div></div>
 <div class="card"><b>Entries waiting for approval</b>${S.pend.length ? S.pend.map(e => { const c = S.res.find(x => x.id === e.contestant_id); return `<div class="sp"><span>${esc(c ? c.name : "?")}: ${esc(e.title)}</span><span class="row"><a class="btn g s" target="_blank" rel="noopener" href="${url(e.media_path)}">Play</a><button class="btn s" data-a="approve" data-id="${e.id}">Approve</button><button class="btn g s" data-a="reject" data-id="${e.id}">Reject</button></span></div>`; }).join("") : '<span class="m">Nothing waiting.</span>'}</div>
-<div class="card"><b>Live results</b>${results()}</div>
-<div class="card"><b>Add a contestant</b><label for="nn">Name</label><input id="nn" type="text" placeholder="Contestant name" autocomplete="off"><label for="ne">Contestant Gmail (so they can upload an entry)</label><input id="ne" type="text" placeholder="name@gmail.com (optional)" autocomplete="off"><label for="nb">Short bio (optional, up to 140 characters)</label><textarea id="nb" maxlength="140"></textarea><label for="npf">Photo (optional, JPG, PNG or WebP, up to 2 MB)</label><input id="npf" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="add">Add contestant</button></div>
-<div class="card"><b>Edit or remove a contestant</b>${S.res.length ? S.res.map(c => `<div class="sp"><span>${esc(c.name)}</span><span class="row"><button class="btn g s" data-a="edit" data-id="${c.id}">Edit</button><button class="btn g s" data-a="askdel" data-id="${c.id}">Delete</button></span></div>`).join("") : '<span class="m">No contestants yet.</span>'}</div>
-<div class="card"><b>Group passphrase</b><span style="font:700 22px Georgia,serif;letter-spacing:1px">${esc(S.set ? S.set.passphrase : "")}</span><span class="m">Post it in the WhatsApp group. Change it for each contest.</span><label for="np">New passphrase</label><input id="np" type="text" autocomplete="off"><button class="btn g" data-a="savepass">Save passphrase</button></div>
-<div class="card"><b>WhatsApp group link</b><span class="m">Members see this only after they vote.</span><label for="gl">Group invite link</label><input id="gl" type="text" value="${esc(S.group)}" placeholder="https://chat.whatsapp.com/..." autocomplete="off"><button class="btn g" data-a="savegroup">Save group link</button></div>`;
+<div class="card"><b>Live results</b>${results()}</div>`;
+  const contestants = `<div class="card"><b>Add a contestant</b><label for="nn">Name</label><input id="nn" type="text" placeholder="Contestant name" autocomplete="off"><label for="ne">Contestant Gmail (so they can upload an entry)</label><input id="ne" type="text" placeholder="name@gmail.com (optional)" autocomplete="off"><label for="nb">Short bio (optional, up to 140 characters)</label><textarea id="nb" maxlength="140"></textarea><label for="npf">Photo (optional, JPG, PNG or WebP, up to 2 MB)</label><input id="npf" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn" data-a="add">Add contestant</button></div>
+<div class="card"><b>Edit or remove a contestant</b>${S.res.length ? S.res.map(c => `<div class="sp"><span>${esc(c.name)}</span><span class="row"><button class="btn g s" data-a="edit" data-id="${c.id}">Edit</button><button class="btn g s" data-a="askdel" data-id="${c.id}">Delete</button></span></div>`).join("") : '<span class="m">No contestants yet.</span>'}</div>`;
+  const settings = `<div class="card"><b>Group passphrase</b><span style="font:700 22px Georgia,serif;letter-spacing:1px">${esc(S.set ? S.set.passphrase : "")}</span><span class="m">Post it in the WhatsApp group. Change it for each contest.</span><label for="np">New passphrase</label><input id="np" type="text" autocomplete="off"><button class="btn g" data-a="savepass">Save passphrase</button></div>
+<div class="card"><b>WhatsApp group link</b><span class="m">Members see this only after they vote.</span><label for="gl">Group invite link</label><input id="gl" type="text" value="${esc(S.group)}" placeholder="https://chat.whatsapp.com/..." autocomplete="off"><button class="btn g" data-a="savegroup">Save group link</button></div>
+<div class="card"><b>Admins</b>${S.admins.map(e => { const me = S.user && e.toLowerCase() === S.user.email.toLowerCase(); return `<div class="sp"><span>${esc(e)}${me ? ' <span class="chip">you</span>' : ""}</span>${me ? "" : `<button class="btn g s" data-a="askrm" data-email="${esc(e)}">Remove</button>`}</div>`; }).join("")}<label for="ae">Add an admin (their Google email)</label><input id="ae" type="text" placeholder="name@gmail.com" autocomplete="off"><span class="m">They get the Admin tab the next time they sign in. Only add people you fully trust.</span><button class="btn g" data-a="addadmin">Add admin</button></div>`;
+  return `<h1>Admin dashboard</h1>${bar}` + (S.atab === "contestants" ? contestants : S.atab === "settings" ? settings : overview);
 }
 
 function modal() {
   if (S.conf !== null) {
     const c = S.res.find(x => x.id === S.conf);
     return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Confirm vote">${avatar(c, 88)}<h2>Vote for ${esc(c.name)}?</h2><p class="m">You have one vote and it can’t be changed after you confirm.</p><button class="btn" style="width:100%" data-a="yes" ${S.busy ? "disabled" : ""}>${S.busy ? "Saving..." : "Confirm my vote"}</button><button class="btn g" style="width:100%" data-a="back">Go back</button></div></div>`;
+  }
+  if (S.rm !== null) {
+    return `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Remove admin"><h2>Remove admin?</h2><p class="m">${esc(S.rm)} will lose access to the Admin tab.</p><button class="btn" style="width:100%" data-a="yesrm">Yes, remove</button><button class="btn g" style="width:100%" data-a="back">Cancel</button></div></div>`;
   }
   if (S.edit !== null) {
     const c = S.res.find(x => x.id === S.edit);
@@ -319,11 +376,12 @@ document.addEventListener("click", async e => {
   const a = b.dataset.a, id = Number(b.dataset.id);
   if (a === "signin") sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
   else if (a === "out") { await sb.auth.signOut(); try { sessionStorage.removeItem("dl_pass"); } catch (x) {} S.pass = ""; S.justVoted = false; load(); }
+  else if (a === "atab") { S.atab = b.dataset.v; render(); }
   else if (a === "tab") { S.tab = b.dataset.v; say("", false); S.play = null; render(); }
   else if (a === "enter") enter();
   else if (a === "ask") { S.conf = id; S.err = ""; render(); }
   else if (a === "play") { S.play = S.play === id ? null : id; render(); }
-  else if (a === "back") { S.conf = null; S.del = null; S.edit = null; render(); }
+  else if (a === "back") { S.conf = null; S.del = null; S.edit = null; S.rm = null; render(); }
   else if (a === "yes") vote();
   else if (a === "again") { S.justVoted = false; render(); }
   else if (a === "submit") submit();
@@ -336,6 +394,25 @@ document.addEventListener("click", async e => {
   }
   else if (a === "add") addContestant();
   else if (a === "edit") { S.edit = id; render(); }
+  else if (a === "sharewin") shareWinner();
+  else if (a === "addadmin") {
+    const v = ($("#ae").value || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { say("Please type a valid email address.", true); render(); }
+    else {
+      const r = await sb.rpc("add_admin", { p_email: v });
+      const ok = !r.error && r.data === "ok";
+      say(r.error ? r.error.message : ok ? v + " is now an admin." : "Not allowed.", !ok);
+      await load();
+    }
+  }
+  else if (a === "askrm") { S.rm = b.dataset.email; render(); }
+  else if (a === "yesrm") {
+    const em = S.rm; S.rm = null;
+    const r = await sb.rpc("remove_admin", { p_email: em });
+    const ok = !r.error && r.data === "ok";
+    say(r.error ? r.error.message : ok ? em + " is no longer an admin." : r.data === "cannot_remove_self" ? "You can’t remove yourself." : "Not allowed.", !ok);
+    await load();
+  }
   else if (a === "saveedit") saveProfile(S.edit, $("#eb").value, $("#ep").files[0]);
   else if (a === "saveme") saveProfile(S.me, $("#mb").value, $("#mp").files[0]);
   else if (a === "savegroup") {
